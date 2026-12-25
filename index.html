@@ -85,6 +85,17 @@
           placeholder="請貼上您的 Gemini API Key"
           class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
+        <div class="pt-1">
+          <label for="modelSelect" class="block text-xs font-medium text-slate-600 mb-1">Gemini 模型</label>
+          <select
+            id="modelSelect"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="gemini-2.5-flash" selected>gemini-2.5-flash（預設穩定）</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          </select>
+        </div>
         <p class="text-[11px] text-slate-400">金鑰僅儲存在您的瀏覽器本端，不會上傳至任何第三方伺服器。</p>
       </section>
 
@@ -169,7 +180,7 @@
             續改剩餘
           </button>
         </div>
-        <div id="statusText" class="text-xs text-slate-500 min-h-[1.25rem]"></div>
+        <div id="statusText" class="text-xs text-slate-500 min-h-[1.25rem] break-words"></div>
       </section>
     </aside>
 
@@ -221,7 +232,6 @@
     window.addEventListener('error', (e) => showGlobalError(e.message || '未知錯誤'));
     window.addEventListener('unhandledrejection', (e) => showGlobalError(e.reason?.message || String(e.reason || 'Promise 錯誤')));
 
-    const MODEL_NAME = 'gemini-3.5-flash-lite';
     const state = {
       sourceName: '數學改題試卷',
       filter: 'all',
@@ -526,7 +536,8 @@
 
     async function processRewrite(opts) {
       const append = Boolean(opts && opts.append);
-      const apiKey = document.getElementById('apiKeyInput').value.trim();
+      const apiKey = document.getElementById('apiKeyInput').value.replace(/\s+/g, '');
+      const modelName = (document.getElementById('modelSelect').value || 'gemini-2.5-flash').trim();
       const statusEl = document.getElementById('statusText');
       const btnStart = document.getElementById('btnStartRewrite');
       const btnContinue = document.getElementById('btnContinueRewrite');
@@ -583,20 +594,28 @@
           parts.push({ inlineData: { mimeType: mimeType, data: base64 } });
         }
 
-        const res = await fetch(
-          '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' + MODEL_NAME + ':generateContent?key=' + encodeURIComponent(apiKey),
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: parts }],
-              generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
-            })
-          }
-        );
+        const endpoint = '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: parts }],
+            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
+          })
+        });
 
-        const data = await res.json();
-        if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+        const rawBody = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(rawBody);
+        } catch (_) {
+          const snippet = rawBody.replace(/\s+/g, ' ').slice(0, 180);
+          throw new Error('HTTP ' + res.status + '（非 JSON 回應）：' + snippet);
+        }
+
+        if (!res.ok) {
+          throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+        }
 
         const candidate = data.candidates && data.candidates[0];
         const rawText = (candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text) || '[]';
