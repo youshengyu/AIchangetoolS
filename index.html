@@ -91,9 +91,9 @@
             id="modelSelect"
             class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
-            <option value="gemini-2.5-flash" selected>gemini-2.5-flash（預設穩定）</option>
+            <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite（建議）</option>
             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
           </select>
         </div>
         <p class="text-[11px] text-slate-400">金鑰僅儲存在您的瀏覽器本端，不會上傳至任何第三方伺服器。</p>
@@ -245,7 +245,7 @@
       if (typeof str !== 'string') return '';
       let out = str;
       out = out.replace(/\f(?=rac\{)/g, '\\f');
-      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '\$1\\frac{\$2}{\$3}');
+      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '$1\\frac{\$2}{\$3}');
       out = out.replace(/\t(?=imes)/g, '\\t');
       out = out.replace(/(\d+)\s*imes\s*([a-zA-Z0-9(])/g, '$1 \\times$2');
       out = out.replace(/(^|[^\\a-zA-Z])times(?=\$|[^a-zA-Z])/g, '\$1\\times');
@@ -534,10 +534,49 @@
       return parsed;
     }
 
+    async function callGeminiWithModel(modelName, apiKey, parts) {
+      const endpoint =
+        '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' +
+        encodeURIComponent(modelName) +
+        ':generateContent';
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        mode: 'cors',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: parts }],
+          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
+        })
+      });
+
+      const rawBody = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(rawBody);
+      } catch (_) {
+        const snippet = rawBody.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        const err = new Error('HTTP ' + res.status + '（模型 ' + modelName + ' 非 JSON）：' + snippet);
+        err.status = res.status;
+        throw err;
+      }
+
+      if (!res.ok) {
+        const err = new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
     async function processRewrite(opts) {
       const append = Boolean(opts && opts.append);
       const apiKey = document.getElementById('apiKeyInput').value.replace(/\s+/g, '');
-      const modelName = (document.getElementById('modelSelect').value || 'gemini-2.5-flash').trim();
+      const selectedModel = (document.getElementById('modelSelect').value || 'gemini-3.5-flash-lite').trim();
       const statusEl = document.getElementById('statusText');
       const btnStart = document.getElementById('btnStartRewrite');
       const btnContinue = document.getElementById('btnContinueRewrite');
@@ -594,37 +633,30 @@
           parts.push({ inlineData: { mimeType: mimeType, data: base64 } });
         }
 
-        const endpoint =
-          '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' +
-          encodeURIComponent(modelName) +
-          ':generateContent';
+        const candidatesModels = [
+          selectedModel,
+          'gemini-3.5-flash-lite',
+          'gemini-2.5-flash-lite',
+          'gemini-2.5-flash'
+        ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          mode: 'cors',
-          cache: 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ parts: parts }],
-            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
-          })
-        });
-
-        const rawBody = await res.text();
         let data = null;
-        try {
-          data = JSON.parse(rawBody);
-        } catch (_) {
-          const snippet = rawBody.replace(/\s+/g, ' ').slice(0, 140);
-          throw new Error('HTTP ' + res.status + ' @ ' + endpoint + '｜' + snippet);
-        }
+        let usedModel = selectedModel;
+        let lastErr = null;
 
-        if (!res.ok) {
-          throw new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+        for (let i = 0; i < candidatesModels.length; i++) {
+          const m = candidatesModels[i];
+          try {
+            statusEl.textContent = '正在呼叫 ' + m + ' 改題中…';
+            data = await callGeminiWithModel(m, apiKey, parts);
+            usedModel = m;
+            break;
+          } catch (err) {
+            lastErr = err;
+            if (err.status !== 405 && err.status !== 404) throw err;
+          }
         }
+        if (!data) throw lastErr || new Error('所有候選模型皆呼叫失敗');
 
         const candidate = data.candidates && data.candidates[0];
         const rawText = (candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text) || '[]';
@@ -652,8 +684,8 @@
         const truncated = candidate && candidate.finishReason === 'MAX_TOKENS';
         btnContinue.classList.toggle('hidden', !truncated && state.items.length < 10);
         statusEl.textContent = truncated
-          ? ('已改寫 ' + state.items.length + ' 題（輸出達上限，可按「續改剩餘」接續）。')
-          : ('改題完成，共 ' + state.items.length + ' 題。');
+          ? ('已用 ' + usedModel + ' 改寫 ' + state.items.length + ' 題（輸出達上限，可按「續改剩餘」接續）。')
+          : ('改題完成（' + usedModel + '），共 ' + state.items.length + ' 題。');
       } catch (err) {
         statusEl.textContent = '改題失敗：' + err.message;
         if (state.items.length > 0) btnContinue.classList.remove('hidden');
