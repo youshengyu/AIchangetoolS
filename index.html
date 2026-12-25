@@ -594,10 +594,19 @@
           parts.push({ inlineData: { mimeType: mimeType, data: base64 } });
         }
 
-        const endpoint = '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' + encodeURIComponent(modelName) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const endpoint =
+          '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' +
+          encodeURIComponent(modelName) +
+          ':generateContent';
+
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          mode: 'cors',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
           body: JSON.stringify({
             contents: [{ parts: parts }],
             generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
@@ -609,8 +618,8 @@
         try {
           data = JSON.parse(rawBody);
         } catch (_) {
-          const snippet = rawBody.replace(/\s+/g, ' ').slice(0, 180);
-          throw new Error('HTTP ' + res.status + '（非 JSON 回應）：' + snippet);
+          const snippet = rawBody.replace(/\s+/g, ' ').slice(0, 140);
+          throw new Error('HTTP ' + res.status + ' @ ' + endpoint + '｜' + snippet);
         }
 
         if (!res.ok) {
