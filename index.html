@@ -24,7 +24,6 @@
   </style>
 </head>
 <body class="bg-[#f5f7fb] text-slate-800 min-h-screen">
-  <!-- 頂部導覽列 -->
   <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -68,9 +67,7 @@
     </div>
   </header>
 
-  <!-- 雙欄主體 -->
   <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 layout-grid grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <!-- 左側設定欄 -->
     <aside class="sidebar-col lg:col-span-4 space-y-5 lg:sticky lg:top-20">
       <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-2.5">
         <div class="flex items-center justify-between">
@@ -151,18 +148,26 @@
           </label>
         </div>
 
-        <button
-          id="btnStartRewrite"
-          type="button"
-          class="w-full mt-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white text-sm font-semibold shadow-sm transition"
-        >
-          開始改題
-        </button>
+        <div class="flex gap-2 mt-2">
+          <button
+            id="btnStartRewrite"
+            type="button"
+            class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white text-sm font-semibold shadow-sm transition"
+          >
+            開始改題
+          </button>
+          <button
+            id="btnContinueRewrite"
+            type="button"
+            class="hidden px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-400 text-slate-950 text-sm font-semibold shadow-sm transition"
+          >
+            續改剩餘
+          </button>
+        </div>
         <div id="statusText" class="text-xs text-slate-500 min-h-[1.25rem]"></div>
       </section>
     </aside>
 
-    <!-- 右側改題結果 -->
     <main class="main-col lg:col-span-8 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/90 px-5 py-3.5 shadow-sm">
         <div class="flex items-center gap-3 flex-wrap">
@@ -189,7 +194,7 @@
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input id="toggleSolution" type="checkbox" checked class="sr-only" />
             <span class="switch-track w-10 h-5 bg-slate-300 rounded-full relative inline-flex items-center p-0.5">
-              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow"></span>
+              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow" style="transform: translateX(20px);"></span>
             </span>
             <span>顯示解答與解析</span>
           </label>
@@ -202,6 +207,7 @@
   </div>
 
   <script>
+    const MODEL_NAME = 'gemini-3.5-flash-lite';
     const state = {
       sourceName: '數學改題試卷',
       filter: 'all',
@@ -215,10 +221,10 @@
       if (typeof str !== 'string') return '';
       let out = str;
       out = out.replace(/\f(?=rac\{)/g, '\\f');
-      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '$1\\frac{$2}{$3}');
+      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '\$1\\frac{\$2}{\$3}');
       out = out.replace(/\t(?=imes)/g, '\\t');
-      out = out.replace(/(\d+)\s*imes\s*([a-zA-Z0-9(])/g, '$1 \\times $2');
-      out = out.replace(/(^|[^\\a-zA-Z])times(?=$|[^a-zA-Z])/g, '$1\\times');
+      out = out.replace(/(\d+)\s*imes\s*([a-zA-Z0-9(])/g, '$1 \\times$2');
+      out = out.replace(/(^|[^\\a-zA-Z])times(?=\$|[^a-zA-Z])/g, '\$1\\times');
       out = out.replace(/\b(?=eta\b)/g, '\\b');
       out = out.replace(/\r(?=ight\b)/g, '\\r');
       return out;
@@ -226,7 +232,7 @@
 
     function stripLeadingQuestionNumber(text = '', qNum = '') {
       const cleaned = sanitizeLatexString(text).trim();
-      const escaped = String(qNum).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = String(qNum).replace(/[.*+?^\${}()|[\]\\]/g, '\\\$&');
       if (escaped) {
         return cleaned.replace(new RegExp(`^${escaped}[.．、\\s]+`), '');
       }
@@ -251,6 +257,19 @@
       }
       if (current.length >= 4) chunks.push(current);
       return chunks.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function svgToDataUrl(svgText = '') {
+      const trimmed = String(svgText).trim();
+      if (!trimmed.startsWith('<svg')) return '';
+      const safeSvg = trimmed.includes('xmlns=')
+        ? trimmed
+        : trimmed.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(safeSvg);
+    }
+
+    function hasFigureEntry(item) {
+      return Boolean(item.imageDataUrl || item.hasFigure || item.figureHint);
     }
 
     function copyToClipboard(text) {
@@ -299,7 +318,7 @@
     }
 
     function updateBadges() {
-      const imgCount = state.items.filter(it => Boolean(it.imageDataUrl)).length;
+      const imgCount = state.items.filter(hasFigureEntry).length;
       document.getElementById('countBadge').textContent = `${state.items.length} 題`;
       document.getElementById('imgCountBadge').textContent = String(imgCount);
     }
@@ -312,7 +331,7 @@
 
       const filtered = state.items
         .map((item, idx) => ({ item, idx }))
-        .filter(({ item }) => state.filter !== 'has-image' || Boolean(item.imageDataUrl));
+        .filter(({ item }) => state.filter !== 'has-image' || hasFigureEntry(item));
 
       if (!filtered.length) {
         container.innerHTML = `
@@ -349,14 +368,17 @@
 
         const optionsBlock = Array.isArray(item.options) && item.options.length
           ? `<div class="grid sm:grid-cols-2 gap-2 text-sm text-slate-800 pt-1">
-               ${item.options.map(o => `<div class="px-2 py-1 rounded-lg bg-slate-50/70">${sanitizeLatexString(o)}</div>`).join('')}
+               ${item.options.map(o => `<div class="px-2 py-1 rounded-lg bg-slate-50/70">\${sanitizeLatexString(o)}</div>`).join('')}
              </div>`
           : '';
 
-        const imageBlock = item.imageDataUrl
+        const showFigureBox = hasFigureEntry(item);
+        const imageBlock = showFigureBox
           ? `<div class="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-2.5">
-               <div class="flex items-center justify-between gap-2">
-                 <span class="text-xs font-semibold text-amber-800">📐 題目圖形預覽</span>
+               <div class="flex items-center justify-between gap-2 flex-wrap">
+                 <span class="text-xs font-semibold text-amber-800">
+                   📐 ${item.imageDataUrl ? '題目圖形預覽' : '原卷含圖形（尚未嵌入圖片）'}
+                 </span>
                  <div class="no-print flex items-center gap-2">
                    <label class="text-xs px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-indigo-700 cursor-pointer hover:bg-indigo-50">
                      沿用原圖（上傳截圖）
@@ -365,7 +387,13 @@
                    <button type="button" data-action="delete-image" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700">刪除圖形</button>
                  </div>
                </div>
-               <img src="${item.imageDataUrl}" alt="題目圖形" class="max-h-72 w-auto mx-auto rounded-xl bg-white border border-slate-200 p-2" />
+               ${
+                 item.imageDataUrl
+                   ? `<img src="\${item.imageDataUrl}" alt="題目圖形" class="max-h-72 w-auto mx-auto rounded-xl bg-white border border-slate-200 p-2" />`
+                   : `<div class="text-xs text-amber-900 bg-white/80 border border-dashed border-amber-300 rounded-xl p-3">
+                        \${sanitizeLatexString(item.figureHint || '此題含有幾何或統計圖形，建議截圖上傳以利對照作答。')}
+                      </div>`
+               }
              </div>`
           : '';
 
@@ -393,8 +421,8 @@
         <h3 class="text-lg font-bold text-slate-900 border-b pb-2">${state.sourceName} — 詳解卷</h3>
         ${state.items.map((item, idx) => `
           <div class="py-2 border-b border-slate-100 text-sm">
-            <strong>第 ${item.number || (idx + 1)} 題：</strong>答案 ${sanitizeLatexString(item.answer || '')}
-            <div class="text-slate-700 whitespace-pre-line mt-1">${sanitizeLatexString(item.explanation || '')}</div>
+            <strong>第 ${item.number \vert{}\vert{} (idx + 1)} 題：</strong>答案 ${sanitizeLatexString(item.answer || '')}
+            <div class="text-slate-700 whitespace-pre-line mt-1">\${sanitizeLatexString(item.explanation || '')}</div>
           </div>
         `).join('')}`;
 
@@ -413,7 +441,7 @@
 
     function convertTextWithMathToWord(text = '') {
       const clean = sanitizeLatexString(text);
-      return clean.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (_, blockTex, inlineTex) => {
+      return clean.replace(/\$\$([\s\S]+?)\$\$|\$([^\$\n]+?)\$/g, (_, blockTex, inlineTex) => {
         if (blockTex) return buildWordMathHtml(blockTex, true);
         return buildWordMathHtml(inlineTex, false);
       });
@@ -475,10 +503,22 @@
       return btoa(binary);
     }
 
-    async function processRewrite() {
+    function parseJsonArraySafe(rawText) {
+      const cleaned = sanitizeLatexString(rawText)
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+      const parsed = JSON.parse(cleaned);
+      if (!Array.isArray(parsed)) throw new Error('回傳格式不是題目陣列');
+      return parsed;
+    }
+
+    async function processRewrite({ append = false } = {}) {
       const apiKey = document.getElementById('apiKeyInput').value.trim();
       const statusEl = document.getElementById('statusText');
-      const btn = document.getElementById('btnStartRewrite');
+      const btnStart = document.getElementById('btnStartRewrite');
+      const btnContinue = document.getElementById('btnContinueRewrite');
 
       if (!state.selectedFile) {
         statusEl.textContent = '請先上傳題目檔案。';
@@ -497,14 +537,24 @@
         exam: '會考／段考綜合變題，強化圖表與反推'
       };
 
-      btn.disabled = true;
-      statusEl.textContent = '正在分析檔案並呼叫 Gemini 改題中…';
+      const startFromNum = append && state.items.length
+        ? Math.max(...state.items.map(it => Number(it.number) || 0)) + 1
+        : 1;
+
+      btnStart.disabled = true;
+      btnContinue.disabled = true;
+      statusEl.textContent = append
+        ? `正在從第 ${startFromNum} 題繼續改寫…`
+        : '正在分析檔案並呼叫 Gemini 改題中…';
 
       try {
         const parts = [{
           text: `你是台灣國高中數學教師。請解析附件試卷並依「${modeMap[mode]}」改寫題目。
-請回傳純 JSON 陣列，每題格式：
-{"number":1,"strategyNote":"...","originalQuestion":"...","rewrittenQuestion":"...","options":["(A) ..."],"answer":"(A)","explanation":"..."}
+重要規則：
+1. 必須完整處理整份檔案中的所有題目，不可在 10 題處停止或省略；若為續寫模式，請從第 ${startFromNum} 題開始接續到最後一題。
+2. 若題目含有幾何圖形、函數圖、數線或統計圖，請將 "hasFigure" 設為 true，並在 "figureHint" 簡述圖形內容；若能畫出簡潔向量圖，可附帶 "svgCode"（純 <svg> 字串，否則留空）。
+3. 僅回傳純 JSON 陣列，每題格式：
+{"number":1,"strategyNote":"...","originalQuestion":"...","rewrittenQuestion":"...","options":["(A) ..."],"answer":"(A)","explanation":"...","hasFigure":false,"figureHint":"","svgCode":""}
 數學式請用 $...$ 包覆，避免未跳脫的控制字元。`
         }];
 
@@ -512,7 +562,7 @@
         if (lower.endsWith('.doc')) {
           const extracted = extractReadableTextFromLegacyDoc(await state.selectedFile.arrayBuffer());
           if (!extracted) throw new Error('無法從舊版 .doc 擷取文字，建議改用 PDF 或截圖。');
-          parts.push({ text: `舊版 .doc 擷取內容：\n${extracted.slice(0, 14000)}` });
+          parts.push({ text: `舊版 .doc 擷取內容：\n${extracted.slice(0, 28000)}` });
         } else {
           const base64 = await fileToBase64(state.selectedFile);
           const mimeType = state.selectedFile.type || (lower.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
@@ -520,13 +570,16 @@
         }
 
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+          `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts }],
-              generationConfig: { responseMimeType: 'application/json' }
+              generationConfig: {
+                responseMimeType: 'application/json',
+                maxOutputTokens: 16384
+              }
             })
           }
         );
@@ -534,17 +587,41 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
 
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-        const parsed = JSON.parse(sanitizeLatexString(rawText));
-        if (!Array.isArray(parsed)) throw new Error('回傳格式不是題目陣列');
+        const candidate = data.candidates?.[0];
+        const rawText = candidate?.content?.parts?.[0]?.text || '[]';
+        const parsed = parseJsonArraySafe(rawText).map((item, i) => ({
+          ...item,
+          number: Number(item.number) || (startFromNum + i),
+          imageDataUrl: item.imageDataUrl || svgToDataUrl(item.svgCode)
+        }));
 
-        state.items = parsed;
+        if (append) {
+          const existingNums = new Set(state.items.map(it => Number(it.number)));
+          const merged = [...state.items];
+          for (const item of parsed) {
+            if (!existingNums.has(Number(item.number))) {
+              merged.push(item);
+              existingNums.add(Number(item.number));
+            }
+          }
+          state.items = merged;
+        } else {
+          state.items = parsed;
+        }
+
         renderQuestions();
-        statusEl.textContent = `改題完成，共 ${parsed.length} 題。`;
+
+        const truncated = candidate?.finishReason === 'MAX_TOKENS';
+        btnContinue.classList.toggle('hidden', !truncated && state.items.length < 10);
+        statusEl.textContent = truncated
+          ? `已改寫 ${state.items.length} 題（輸出達上限，可按「續改剩餘」接續）。`
+          : `改題完成，共 ${state.items.length} 題。`;
       } catch (err) {
         statusEl.textContent = `改題失敗：${err.message}`;
+        if (state.items.length > 0) btnContinue.classList.remove('hidden');
       } finally {
-        btn.disabled = false;
+        btnStart.disabled = false;
+        btnContinue.disabled = false;
       }
     }
 
@@ -556,15 +633,16 @@
       document.getElementById('fileChip').classList.add('flex');
       document.getElementById('fileNameText').textContent = file.name;
       document.getElementById('fileSizeText').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+      document.getElementById('btnContinueRewrite').classList.add('hidden');
       document.getElementById('statusText').textContent = '檔案已就緒，請按「開始改題」。';
     }
 
-    // 事件綁定
     document.querySelectorAll('#modeGroup input[type="radio"]').forEach((r) => {
       r.addEventListener('change', syncModeCards);
     });
 
-    document.getElementById('btnStartRewrite').addEventListener('click', processRewrite);
+    document.getElementById('btnStartRewrite').addEventListener('click', () => processRewrite({ append: false }));
+    document.getElementById('btnContinueRewrite').addEventListener('click', () => processRewrite({ append: true }));
 
     const dropZone = document.getElementById('dropZone');
     ['dragenter', 'dragover'].forEach((evt) => {
@@ -590,6 +668,7 @@
       document.getElementById('fileInput').value = '';
       document.getElementById('fileChip').classList.add('hidden');
       document.getElementById('fileChip').classList.remove('flex');
+      document.getElementById('btnContinueRewrite').classList.add('hidden');
       document.getElementById('statusText').textContent = '';
     });
 
@@ -666,6 +745,8 @@
       } else if (action === 'delete-image') {
         if (state.items[idx]) {
           state.items[idx].imageDataUrl = '';
+          state.items[idx].hasFigure = false;
+          state.items[idx].figureHint = '';
           renderQuestions();
         }
       } else if (action === 'copy-one') {
@@ -685,6 +766,7 @@
       const reader = new FileReader();
       reader.onload = () => {
         state.items[idx].imageDataUrl = String(reader.result || '');
+        state.items[idx].hasFigure = true;
         renderQuestions();
       };
       reader.readAsDataURL(file);
