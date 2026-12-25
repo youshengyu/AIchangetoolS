@@ -9,70 +9,203 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
+    body { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    .switch-dot { transition: transform 0.2s ease; }
+    input:checked + .switch-track { background-color: #4f46e5; }
+    input:checked + .switch-track .switch-dot { transform: translateX(20px); }
     @media print {
       .no-print { display: none !important; }
-      body { background: #fff; }
+      body { background: #fff !important; }
+      .print-only-break { page-break-before: always; }
+      .layout-grid { display: block !important; }
+      .sidebar-col { display: none !important; }
+      .main-col { width: 100% !important; max-width: 100% !important; }
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-  <header class="no-print sticky top-0 z-20 bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold">√x</div>
-      <div>
-        <h1 class="font-bold text-lg leading-tight">AI 數學智慧改題工具</h1>
-        <p class="text-xs text-slate-500">自動辨識題號・多元變題・Word/PDF 匯出</p>
+<body class="bg-[#f5f7fb] text-slate-800 min-h-screen">
+  <!-- 頂部導覽列 -->
+  <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          √x
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-slate-900 leading-tight">AI 數學智慧改題工具</h1>
+          <p class="text-xs text-slate-500">自動辨識題號・多元變題・即時詳解</p>
+        </div>
       </div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="btnCopyAll" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm hover:bg-slate-100">複製全部</button>
-      <button id="btnPrint" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700">列印題目卷</button>
-      <button id="btnExportWord" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-sm hover:bg-emerald-700">下載 Word (.doc)</button>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnCopyAll" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50">
+          複製全部
+        </button>
+        <button id="btnPrintQuestions" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
+          列印題目卷
+        </button>
+        <button id="btnPrintSolutions" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
+          列印詳解卷
+        </button>
+        <button id="btnPrintBoth" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-900 text-sm font-semibold hover:bg-amber-500">
+          題目卷＋詳解卷
+        </button>
+
+        <!-- 下載選單 -->
+        <div class="relative">
+          <button id="btnDownloadMenu" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+            下載檔案 ▾
+          </button>
+          <div id="downloadMenu" class="hidden absolute right-0 mt-2 w-52 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-40 text-sm">
+            <button type="button" data-export="word-q" class="w-full text-left px-4 py-2 hover:bg-slate-50">下載 Word：題目卷</button>
+            <button type="button" data-export="word-s" class="w-full text-left px-4 py-2 hover:bg-slate-50">下載 Word：詳解卷</button>
+            <button type="button" data-export="word-all" class="w-full text-left px-4 py-2 hover:bg-slate-50">下載 Word：題目＋詳解</button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button type="button" data-export="pdf-q" class="w-full text-left px-4 py-2 hover:bg-slate-50">列印另存 PDF：題目卷</button>
+            <button type="button" data-export="pdf-s" class="w-full text-left px-4 py-2 hover:bg-slate-50">列印另存 PDF：詳解卷</button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main class="max-w-5xl mx-auto p-6 space-y-6">
-    <section class="no-print bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-      <div class="grid md:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-medium mb-1">Gemini API Key（選填）</label>
-          <input id="apiKeyInput" type="password" placeholder="貼上 API Key" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+  <!-- 雙欄主體 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 layout-grid grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- 左側設定欄 -->
+    <aside class="sidebar-col lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+      <!-- API Key -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label for="apiKeyInput" class="text-sm font-semibold text-slate-800">🔑 Gemini API Key（選填）</label>
+          <a href="https://aistudio.google.com/" target="_blank" rel="noreferrer" class="text-xs text-indigo-600 hover:underline">
+            免費取得金鑰 ↗
+          </a>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">上傳題目檔案（.pdf / .docx / .doc / 圖片）</label>
-          <input id="fileInput" type="file" accept=".pdf,.doc,.docx,image/*" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700" />
+        <input
+          id="apiKeyInput"
+          type="password"
+          placeholder="若遇到 Permission denied，請貼上您的 API Key"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <p class="text-[11px] text-slate-400">金鑰僅儲存在您的瀏覽器本端，不會上傳至任何第三方伺服器。</p>
+      </section>
+
+      <!-- Step 1: 上傳題目檔案 -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">1</span>
+          <h2 class="font-semibold text-slate-900">上傳題目檔案</h2>
         </div>
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-        <div class="flex items-center gap-4 text-sm">
+
+        <label
+          id="dropZone"
+          for="fileInput"
+          class="block border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 rounded-2xl p-6 text-center cursor-pointer transition"
+        >
+          <div class="text-2xl mb-1">📄</div>
+          <div class="text-sm font-medium text-slate-700">點擊或拖曳檔案至此</div>
+          <div class="text-xs text-slate-400 mt-1">支援 PDF、Word（.docx / .doc）、圖片（JPG/PNG）</div>
+          <input id="fileInput" type="file" accept=".pdf,.doc,.docx,image/*" class="hidden" />
+        </label>
+
+        <div id="fileChip" class="hidden items-center justify-between bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm">
+          <div class="truncate pr-2">
+            <div id="fileNameText" class="font-medium text-slate-800 truncate"></div>
+            <div id="fileSizeText" class="text-xs text-slate-500"></div>
+          </div>
+          <button id="btnClearFile" type="button" class="text-slate-400 hover:text-rose-600 font-bold px-1">✕</button>
+        </div>
+
+        <button id="btnDemoLoad" type="button" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">
+          載入範例題目（測試版面與匯出）
+        </button>
+      </section>
+
+      <!-- Step 2: 選擇改題方向 -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">2</span>
+          <h2 class="font-semibold text-slate-900">選擇改題方向</h2>
+        </div>
+
+        <div class="space-y-2 text-sm" id="modeGroup">
+          <label class="flex items-start gap-3 p-3 rounded-xl border border-indigo-500 bg-indigo-50/50 cursor-pointer">
+            <input type="radio" name="rewriteMode" value="numbers" checked class="mt-1" />
+            <div>
+              <div class="font-medium text-slate-900">僅修改數字</div>
+              <div class="text-xs text-slate-500">保留原題型與文字架構，替換數值並重算解答。</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="rewriteMode" value="context" class="mt-1" />
+            <div>
+              <div class="font-medium text-slate-900">生活情境改寫</div>
+              <div class="text-xs text-slate-500">轉換為素養導向情境，維持核心數學觀念。</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="rewriteMode" value="harder" class="mt-1" />
+            <div>
+              <div class="font-medium text-slate-900">提高推理難度</div>
+              <div class="text-xs text-slate-500">增加條件轉換或跨步驟推導，適合資優練習。</div>
+            </div>
+          </label>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 右側改題結果 -->
+    <main class="main-col lg:col-span-8 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/90 px-5 py-3.5 shadow-sm">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="text-emerald-600 font-bold">✓</span>
+          <h2 class="font-bold text-slate-900">改題結果</h2>
+          <span id="countBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-semibold">0 題</span>
+
+          <div class="no-print flex items-center gap-1.5 ml-1">
+            <button type="button" data-filter="all" class="filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-white">全部題目</button>
+            <button type="button" data-filter="has-image" class="filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">
+              僅含圖形 <span id="imgCountBadge" class="ml-1 px-1.5 py-0.2 rounded-full bg-white text-slate-700">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="no-print flex items-center gap-4 text-xs text-slate-600">
           <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input id="toggleHideOriginal" type="checkbox" class="rounded" />
+            <input id="toggleHideOriginal" type="checkbox" class="sr-only" />
+            <span class="switch-track w-10 h-5 bg-slate-300 rounded-full relative inline-flex items-center p-0.5">
+              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow"></span>
+            </span>
             <span>隱藏辨識原題</span>
           </label>
           <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input id="toggleSolution" type="checkbox" checked class="rounded" />
+            <input id="toggleSolution" type="checkbox" checked class="sr-only" />
+            <span class="switch-track w-10 h-5 bg-slate-300 rounded-full relative inline-flex items-center p-0.5">
+              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow"></span>
+            </span>
             <span>顯示解答與解析</span>
           </label>
         </div>
-        <button id="btnDemoLoad" class="px-3 py-1.5 rounded-lg bg-slate-100 text-sm hover:bg-slate-200">載入範例題目</button>
       </div>
-    </section>
 
-    <section id="questionsContainer" class="space-y-4"></section>
-  </main>
+      <div id="questionsContainer" class="space-y-4"></div>
+      <div id="solutionSheetSection" class="hidden print-only-break bg-white rounded-2xl border border-slate-200 p-6 space-y-4"></div>
+    </main>
+  </div>
 
   <script>
     const state = {
-      sourceName: '未命名試卷',
+      sourceName: '數學改題試卷',
+      filter: 'all',
       hideOriginal: false,
       showSolution: true,
+      printMode: 'both', // 'questions' | 'solutions' | 'both'
       items: []
     };
 
     function sanitizeLatexString(str = '') {
       if (typeof str !== 'string') return '';
       let out = str;
-      // 還原被 JSON 控制字元吃掉的 LaTeX 指令
       out = out.replace(/\f(?=rac\{)/g, '\\f');
       out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '$1\\frac{$2}{$3}');
       out = out.replace(/\t(?=imes)/g, '\\t');
@@ -85,9 +218,9 @@
 
     function stripLeadingQuestionNumber(text = '', qNum = '') {
       const cleaned = sanitizeLatexString(text).trim();
-      const escapedNum = String(qNum).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (escapedNum) {
-        return cleaned.replace(new RegExp(`^${escapedNum}[.．、\\s]+`), '');
+      const escaped = String(qNum).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (escaped) {
+        return cleaned.replace(new RegExp(`^${escaped}[.．、\\s]+`), '');
       }
       return cleaned.replace(/^\d+[.．、\s]+/, '');
     }
@@ -103,10 +236,8 @@
         const isPunct = (code >= 0x3000 && code <= 0x303F) || (code >= 0xFF00 && code <= 0xFFEF);
         if (isCjk || isAscii || isPunct) {
           current += String.fromCharCode(code);
-        } else if (current.length >= 4) {
-          chunks.push(current);
-          current = '';
         } else {
+          if (current.length >= 4) chunks.push(current);
           current = '';
         }
       }
@@ -122,17 +253,13 @@
     }
 
     function fallbackCopy(text) {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-      } finally {
-        document.body.removeChild(textarea);
-      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
       return Promise.resolve();
     }
 
@@ -149,63 +276,109 @@
       });
     }
 
+    function updateBadges() {
+      const imgCount = state.items.filter(it => Boolean(it.imageDataUrl)).length;
+      document.getElementById('countBadge').textContent = `${state.items.length} 題`;
+      document.getElementById('imgCountBadge').textContent = String(imgCount);
+    }
+
     function renderQuestions() {
+      updateBadges();
       const container = document.getElementById('questionsContainer');
+      const solSection = document.getElementById('solutionSheetSection');
       container.innerHTML = '';
 
-      if (!state.items.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">目前沒有題目，請上傳檔案或點擊「載入範例題目」。</div>';
+      const filtered = state.items
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => state.filter !== 'has-image' || Boolean(item.imageDataUrl));
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-slate-500">
+            目前沒有符合條件的題目，請上傳檔案或點擊左側「載入範例題目」。
+          </div>`;
+        solSection.classList.add('hidden');
         return;
       }
 
-      state.items.forEach((item, idx) => {
+      filtered.forEach(({ item, idx }) => {
+        const qNum = item.number || (idx + 1);
+        const qBody = stripLeadingQuestionNumber(item.rewrittenQuestion, qNum);
         const card = document.createElement('article');
-        card.className = 'bg-white rounded-2xl border border-slate-200 p-5 space-y-3';
+        card.className = 'bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden';
 
-        const qBody = stripLeadingQuestionNumber(item.rewrittenQuestion, item.number || (idx + 1));
-        const optionsHtml = Array.isArray(item.options) && item.options.length
-          ? `<ul class="grid sm:grid-cols-2 gap-1.5 text-sm pl-2">${item.options.map(opt => `<li>${sanitizeLatexString(opt)}</li>`).join('')}</ul>`
+        const headerBar = `
+          <div class="bg-slate-50/90 border-b border-slate-100 px-5 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">${qNum}</span>
+              <span class="text-xs text-slate-600 bg-white border border-slate-200 rounded-full px-3 py-0.5 truncate">
+                ${sanitizeLatexString(item.strategyNote || '已依設定完成改寫與數值檢核')}
+              </span>
+            </div>
+            <div class="no-print flex items-center gap-2 shrink-0">
+              <button type="button" data-action="copy-one" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100">複製此題</button>
+              <button type="button" data-action="delete-item" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium">刪除</button>
+            </div>
+          </div>`;
+
+        const originalBlock = !state.hideOriginal && item.originalQuestion
+          ? `<div class="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">原題：${sanitizeLatexString(item.originalQuestion)}</div>`
           : '';
 
-        const originalHtml = !state.hideOriginal && item.originalQuestion
-          ? `<div class="text-xs text-slate-500 bg-slate-50 rounded-lg p-3">原題：${sanitizeLatexString(item.originalQuestion)}</div>`
-          : '';
-
-        const imageHtml = item.imageDataUrl
-          ? `<div class="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50/60">
-               <div class="flex items-center justify-between no-print">
-                 <span class="text-xs font-medium text-slate-600">題目圖形</span>
-                 <button type="button" data-action="delete-image" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100">刪除圖形</button>
-               </div>
-               <img src="${item.imageDataUrl}" alt="題目圖形" class="max-w-full h-auto mx-auto rounded" />
+        const optionsBlock = Array.isArray(item.options) && item.options.length
+          ? `<div class="grid sm:grid-cols-2 gap-2 text-sm text-slate-800 pt-1">
+               ${item.options.map(o => `<div class="px-2 py-1 rounded-lg bg-slate-50/70">${sanitizeLatexString(o)}</div>`).join('')}
              </div>`
           : '';
 
-        const solutionHtml = state.showSolution
-          ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm space-y-1">
-               <div class="font-semibold text-emerald-800">答案：${sanitizeLatexString(item.answer || '')}</div>
-               <div class="text-emerald-900 whitespace-pre-line">${sanitizeLatexString(item.explanation || '')}</div>
+        const imageBlock = item.imageDataUrl
+          ? `<div class="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-2.5">
+               <div class="flex items-center justify-between gap-2">
+                 <span class="text-xs font-semibold text-amber-800">📐 題目圖形預覽</span>
+                 <div class="no-print flex items-center gap-2">
+                   <label class="text-xs px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-indigo-700 cursor-pointer hover:bg-indigo-50">
+                     沿用原圖（上傳截圖）
+                     <input type="file" accept="image/*" data-action="replace-image" data-idx="${idx}" class="hidden" />
+                   </label>
+                   <button type="button" data-action="delete-image" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700">刪除圖形</button>
+                 </div>
+               </div>
+               <img src="${item.imageDataUrl}" alt="題目圖形" class="max-h-72 w-auto mx-auto rounded-xl bg-white border border-slate-200 p-2" />
+             </div>`
+          : '';
+
+        const solutionBlock = state.showSolution
+          ? `<div class="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4 text-sm space-y-1">
+               <div class="font-semibold text-emerald-800">詳細解析（答案：${sanitizeLatexString(item.answer || '')}）</div>
+               <div class="text-emerald-950 whitespace-pre-line leading-relaxed">${sanitizeLatexString(item.explanation || '')}</div>
              </div>`
           : '';
 
         card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-semibold">第 ${item.number || (idx + 1)} 題</span>
-            <div class="flex items-center gap-2 no-print">
-              <button type="button" data-action="copy-one" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100">複製此題</button>
-              <button type="button" data-action="delete-item" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded bg-rose-600 text-white hover:bg-rose-700">刪除</button>
-            </div>
-          </div>
-          ${originalHtml}
-          <div class="text-base leading-relaxed font-medium">${qBody}</div>
-          ${optionsHtml}
-          ${imageHtml}
-          ${solutionHtml}
-        `;
+          ${headerBar}
+          <div class="p-5 space-y-3.5">
+            ${originalBlock}
+            <div class="text-xs font-semibold text-indigo-600">✦ 改寫新題</div>
+            <div class="text-base leading-relaxed text-slate-900 font-medium">${qNum}. ${qBody}</div>
+            ${optionsBlock}
+            ${imageBlock}
+            ${solutionBlock}
+          </div>`;
         container.appendChild(card);
       });
 
+      // 詳解卷區塊（供列印詳解卷使用）
+      solSection.innerHTML = `
+        <h3 class="text-lg font-bold text-slate-900 border-b pb-2">${state.sourceName} — 詳解卷</h3>
+        ${state.items.map((item, idx) => `
+          <div class="py-2 border-b border-slate-100 text-sm">
+            <strong>第 ${item.number || (idx + 1)} 題：</strong>答案 ${sanitizeLatexString(item.answer || '')}
+            <div class="text-slate-700 whitespace-pre-line mt-1">${sanitizeLatexString(item.explanation || '')}</div>
+          </div>
+        `).join('')}`;
+
       renderMath(container);
+      renderMath(solSection);
     }
 
     function buildWordMathHtml(latex, displayMode = false) {
@@ -225,18 +398,25 @@
       });
     }
 
-    function exportWord() {
+    function exportWord(mode = 'word-q') {
+      const includeQ = mode === 'word-q' || mode === 'word-all';
+      const includeS = mode === 'word-s' || mode === 'word-all';
+      const title = mode === 'word-s' ? '數學改題詳解卷' : (mode === 'word-all' ? '數學改題題目卷＋詳解卷' : '數學改題題目卷');
+
       const bodyHtml = state.items.map((item, idx) => {
         const qNum = item.number || (idx + 1);
         const qText = convertTextWithMathToWord(stripLeadingQuestionNumber(item.rewrittenQuestion, qNum));
-        const opts = (item.options || []).map(o => `<p style="margin:2pt 0 2pt 14pt;">${convertTextWithMathToWord(o)}</p>`).join('');
-        const img = item.imageDataUrl
+        const opts = includeQ
+          ? (item.options || []).map(o => `<p style="margin:2pt 0 2pt 14pt;">${convertTextWithMathToWord(o)}</p>`).join('')
+          : '';
+        const img = (includeQ && item.imageDataUrl)
           ? `<p style="text-align:center;margin:8pt 0;"><img src="${item.imageDataUrl}" width="360" style="width:360pt;max-width:100%;height:auto;" /></p>`
           : '';
-        const sol = state.showSolution
+        const sol = includeS
           ? `<p style="margin:4pt 0 12pt 0;color:#065f46;"><strong>答案：</strong>${convertTextWithMathToWord(item.answer || '')}<br/>${convertTextWithMathToWord(item.explanation || '')}</p>`
           : '';
-        return `<div style="margin-bottom:14pt;"><p><strong>${qNum}.</strong> ${qText}</p>${opts}${img}${sol}</div>`;
+        const head = includeQ ? `<p><strong>${qNum}.</strong> ${qText}</p>` : `<p><strong>第 ${qNum} 題</strong></p>`;
+        return `<div style="margin-bottom:14pt;">${head}${opts}${img}${sol}</div>`;
       }).join('');
 
       const docHtml = `
@@ -245,30 +425,91 @@
               xmlns="http://www.w3.org/TR/REC-html40">
         <head>
           <meta charset="utf-8" />
-          <title>${state.sourceName}</title>
+          <title>${title}</title>
           <style>
             @page { size: A4; margin: 2cm; }
             body { font-family: "PMingLiU", "Noto Serif TC", sans-serif; font-size: 12pt; line-height: 1.6; }
           </style>
         </head>
         <body>
-          <h1 style="text-align:center;border-bottom:1.5pt solid #0f172a;padding-bottom:6pt;">數學改題題目卷</h1>
+          <h1 style="text-align:center;border-bottom:1.5pt solid #0f172a;padding-bottom:6pt;">${title}</h1>
           ${bodyHtml}
         </body>
-        </html>
-      `;
+        </html>`;
 
       const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${state.sourceName}.doc`;
+      a.download = `${state.sourceName}_${title}.doc`;
       a.click();
       URL.revokeObjectURL(url);
     }
 
+    // 事件綁定
+    document.getElementById('btnDownloadMenu').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('downloadMenu').classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => {
+      document.getElementById('downloadMenu').classList.add('hidden');
+    });
+
+    document.querySelectorAll('#downloadMenu [data-export]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.export;
+        if (mode.startsWith('word-')) {
+          exportWord(mode);
+        } else if (mode === 'pdf-q') {
+          state.showSolution = false;
+          document.getElementById('toggleSolution').checked = false;
+          renderQuestions();
+          window.print();
+        } else if (mode === 'pdf-s') {
+          state.showSolution = true;
+          document.getElementById('toggleSolution').checked = true;
+          renderQuestions();
+          document.getElementById('solutionSheetSection').classList.remove('hidden');
+          window.print();
+        }
+      });
+    });
+
+    document.getElementById('btnPrintQuestions').addEventListener('click', () => {
+      state.showSolution = false;
+      document.getElementById('toggleSolution').checked = false;
+      document.getElementById('solutionSheetSection').classList.add('hidden');
+      renderQuestions();
+      window.print();
+    });
+
+    document.getElementById('btnPrintSolutions').addEventListener('click', () => {
+      document.getElementById('solutionSheetSection').classList.remove('hidden');
+      window.print();
+    });
+
+    document.getElementById('btnPrintBoth').addEventListener('click', () => {
+      state.showSolution = true;
+      document.getElementById('toggleSolution').checked = true;
+      document.getElementById('solutionSheetSection').classList.add('hidden');
+      renderQuestions();
+      window.print();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = b === btn
+            ? 'filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-white'
+            : 'filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200';
+        });
+        renderQuestions();
+      });
+    });
+
     document.getElementById('questionsContainer').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-action]');
+      const btn = e.target.closest('[data-action]');
       if (!btn) return;
       const idx = Number(btn.dataset.idx);
       const action = btn.dataset.action;
@@ -289,18 +530,28 @@
       }
     });
 
+    document.getElementById('questionsContainer').addEventListener('change', (e) => {
+      const input = e.target;
+      if (input.dataset.action !== 'replace-image') return;
+      const idx = Number(input.dataset.idx);
+      const file = input.files?.[0];
+      if (!file || !state.items[idx]) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.items[idx].imageDataUrl = String(reader.result || '');
+        renderQuestions();
+      };
+      reader.readAsDataURL(file);
+    });
+
     document.getElementById('toggleHideOriginal').addEventListener('change', (e) => {
       state.hideOriginal = e.target.checked;
       renderQuestions();
     });
-
     document.getElementById('toggleSolution').addEventListener('change', (e) => {
       state.showSolution = e.target.checked;
       renderQuestions();
     });
-
-    document.getElementById('btnPrint').addEventListener('click', () => window.print());
-    document.getElementById('btnExportWord').addEventListener('click', exportWord);
 
     document.getElementById('btnCopyAll').addEventListener('click', () => {
       const allText = state.items.map((item, idx) =>
@@ -309,49 +560,66 @@
       copyToClipboard(allText);
     });
 
-    document.getElementById('fileInput').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
+    function handleFileSelected(file) {
       if (!file) return;
       state.sourceName = file.name.replace(/\.[^.]+$/, '');
+      document.getElementById('fileChip').classList.remove('hidden');
+      document.getElementById('fileChip').classList.add('flex');
+      document.getElementById('fileNameText').textContent = file.name;
+      document.getElementById('fileSizeText').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+
       if (file.name.toLowerCase().endsWith('.doc')) {
-        const buf = await file.arrayBuffer();
-        const extracted = extractReadableTextFromLegacyDoc(buf);
-        state.items = [{
-          number: 1,
-          originalQuestion: extracted.slice(0, 300),
-          rewrittenQuestion: '已擷取舊版 .doc 文字，請接續呼叫 Gemini API 進行改題。',
-          options: [],
-          answer: '',
-          explanation: extracted ? '已成功從 .doc 擷取純文字片段。' : '未能擷取文字，建議改用多模態解析。'
-        }];
-        renderQuestions();
+        file.arrayBuffer().then(buf => {
+          const extracted = extractReadableTextFromLegacyDoc(buf);
+          state.items = [{
+            number: 1,
+            strategyNote: '舊版 .doc 純文字擷取備援',
+            originalQuestion: extracted.slice(0, 260),
+            rewrittenQuestion: '已讀取舊版 .doc 內容，可接續呼叫 Gemini API 進行改題。',
+            options: [],
+            answer: '',
+            explanation: extracted ? '已擷取部分可讀文字。' : '未能擷取文字，建議改用截圖或 PDF。'
+          }];
+          renderQuestions();
+        });
       }
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => handleFileSelected(e.target.files?.[0]));
+    document.getElementById('btnClearFile').addEventListener('click', () => {
+      document.getElementById('fileInput').value = '';
+      document.getElementById('fileChip').classList.add('hidden');
+      document.getElementById('fileChip').classList.remove('flex');
     });
 
     document.getElementById('btnDemoLoad').addEventListener('click', () => {
-      state.sourceName = '範例試卷';
+      state.sourceName = '國中數學翰林版第1冊_3-2';
       state.items = [
         {
           number: 1,
+          strategyNote: '將純計算題改寫為氣溫變化的生活情境，並調整數值與選項。',
           originalQuestion: '解方程式 40imesx = 120',
-          rewrittenQuestion: '每張園遊券 40 元，買 $x$ 張共花費 $40 \\times x$ 元，若總金額為 120 元，則 $x$ 為何？',
-          options: ['(A) 2', '(B) 3', '(C) 4', '(D) 5'],
-          answer: '(B)',
-          explanation: '由 $40x = 120$ 可得 $x = 3$。'
+          rewrittenQuestion: '氣象局觀測到某地氣溫連續下降，若以 $x$ 代表氣溫變化的數值，已知目前變化量 $x = -2$。請問 $x = -2$ 是下列哪一個氣溫預測方程式的解？',
+          options: ['(A) $x + 2 = 0$', '(B) $2x - 4 = 0$', '(C) $3x + 2 = 4$', '(D) $x - 2 = 0$'],
+          answer: '(A)',
+          explanation: '將 $x = -2$ 代入 (A)：$-2 + 2 = 0$，等式成立。'
         },
         {
           number: 2,
+          strategyNote: '修正分數與乘法符號，測試 Word 匯出與刪圖功能。',
           originalQuestion: '解 rac{3x-1}{4} = 2',
-          rewrittenQuestion: '已知 $\\frac{3x-1}{4} = 2$，求 $x$ 之值。',
+          rewrittenQuestion: '每張園遊券 40 元，買 $x$ 張共花費 $40 \\times x$ 元；若 $\\frac{3x - 1}{4} = 2$，則 $x$ 為何？',
           options: ['(A) 1', '(B) 2', '(C) 3', '(D) 4'],
           answer: '(C)',
-          explanation: '兩邊同乘 4 得 $3x - 1 = 8$，$3x = 9$，故 $x = 3$。'
+          explanation: '兩邊同乘 4 得 $3x - 1 = 8$，$3x = 9$，故 $x = 3$。',
+          imageDataUrl: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140"><rect width="520" height="140" rx="12" fill="#f8fafc" stroke="#cbd5e1"/><line x1="50" y1="75" x2="470" y2="75" stroke="#0f172a" stroke-width="2.5"/><polygon points="470,75 458,69 458,81" fill="#0f172a"/><text x="260" y="36" text-anchor="middle" font-size="18" fill="#0f172a">數線示意圖（範例）</text><circle cx="200" cy="75" r="5" fill="#e11d48"/><text x="200" y="105" text-anchor="middle" font-size="14" fill="#e11d48">-2</text></svg>')
         }
       ];
       renderQuestions();
     });
 
-    renderQuestions();
+    // 預設載入一組範例方便檢查版面；若要空白可註解掉下一行
+    document.getElementById('btnDemoLoad').click();
   </script>
 </body>
 </html>
