@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 數學智慧改題工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="no-print sticky top-0 z-20 bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold">√x</div>
+      <div>
+        <h1 class="font-bold text-lg leading-tight">AI 數學智慧改題工具</h1>
+        <p class="text-xs text-slate-500">自動辨識題號・多元變題・Word/PDF 匯出</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="btnCopyAll" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm hover:bg-slate-100">複製全部</button>
+      <button id="btnPrint" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700">列印題目卷</button>
+      <button id="btnExportWord" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-sm hover:bg-emerald-700">下載 Word (.doc)</button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto p-6 space-y-6">
+    <section class="no-print bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Gemini API Key（選填）</label>
+          <input id="apiKeyInput" type="password" placeholder="貼上 API Key" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">上傳題目檔案（.pdf / .docx / .doc / 圖片）</label>
+          <input id="fileInput" type="file" accept=".pdf,.doc,.docx,image/*" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div class="flex items-center gap-4 text-sm">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="toggleHideOriginal" type="checkbox" class="rounded" />
+            <span>隱藏辨識原題</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="toggleSolution" type="checkbox" checked class="rounded" />
+            <span>顯示解答與解析</span>
+          </label>
+        </div>
+        <button id="btnDemoLoad" class="px-3 py-1.5 rounded-lg bg-slate-100 text-sm hover:bg-slate-200">載入範例題目</button>
+      </div>
+    </section>
+
+    <section id="questionsContainer" class="space-y-4"></section>
+  </main>
+
+  <script>
+    const state = {
+      sourceName: '未命名試卷',
+      hideOriginal: false,
+      showSolution: true,
+      items: []
+    };
+
+    function sanitizeLatexString(str = '') {
+      if (typeof str !== 'string') return '';
+      let out = str;
+      // 還原被 JSON 控制字元吃掉的 LaTeX 指令
+      out = out.replace(/\f(?=rac\{)/g, '\\f');
+      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '$1\\frac{$2}{$3}');
+      out = out.replace(/\t(?=imes)/g, '\\t');
+      out = out.replace(/(\d+)\s*imes\s*([a-zA-Z0-9(])/g, '$1 \\times $2');
+      out = out.replace(/(^|[^\\a-zA-Z])times(?=$|[^a-zA-Z])/g, '$1\\times');
+      out = out.replace(/\b(?=eta\b)/g, '\\b');
+      out = out.replace(/\r(?=ight\b)/g, '\\r');
+      return out;
+    }
+
+    function stripLeadingQuestionNumber(text = '', qNum = '') {
+      const cleaned = sanitizeLatexString(text).trim();
+      const escapedNum = String(qNum).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (escapedNum) {
+        return cleaned.replace(new RegExp(`^${escapedNum}[.．、\\s]+`), '');
+      }
+      return cleaned.replace(/^\d+[.．、\s]+/, '');
+    }
+
+    function extractReadableTextFromLegacyDoc(arrayBuffer) {
+      const view = new Uint16Array(arrayBuffer);
+      const chunks = [];
+      let current = '';
+      for (let i = 0; i < view.length; i++) {
+        const code = view[i];
+        const isCjk = code >= 0x4E00 && code <= 0x9FFF;
+        const isAscii = (code >= 0x20 && code <= 0x7E) || code === 0x0A || code === 0x0D;
+        const isPunct = (code >= 0x3000 && code <= 0x303F) || (code >= 0xFF00 && code <= 0xFFEF);
+        if (isCjk || isAscii || isPunct) {
+          current += String.fromCharCode(code);
+        } else if (current.length >= 4) {
+          chunks.push(current);
+          current = '';
+        } else {
+          current = '';
+        }
+      }
+      if (current.length >= 4) chunks.push(current);
+      return chunks.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      return fallbackCopy(text);
+    }
+
+    function fallbackCopy(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+      return Promise.resolve();
+    }
+
+    function renderMath(el) {
+      if (!window.renderMathInElement) return;
+      window.renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true }
+        ],
+        throwOnError: false
+      });
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('questionsContainer');
+      container.innerHTML = '';
+
+      if (!state.items.length) {
+        container.innerHTML = '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">目前沒有題目，請上傳檔案或點擊「載入範例題目」。</div>';
+        return;
+      }
+
+      state.items.forEach((item, idx) => {
+        const card = document.createElement('article');
+        card.className = 'bg-white rounded-2xl border border-slate-200 p-5 space-y-3';
+
+        const qBody = stripLeadingQuestionNumber(item.rewrittenQuestion, item.number || (idx + 1));
+        const optionsHtml = Array.isArray(item.options) && item.options.length
+          ? `<ul class="grid sm:grid-cols-2 gap-1.5 text-sm pl-2">${item.options.map(opt => `<li>${sanitizeLatexString(opt)}</li>`).join('')}</ul>`
+          : '';
+
+        const originalHtml = !state.hideOriginal && item.originalQuestion
+          ? `<div class="text-xs text-slate-500 bg-slate-50 rounded-lg p-3">原題：${sanitizeLatexString(item.originalQuestion)}</div>`
+          : '';
+
+        const imageHtml = item.imageDataUrl
+          ? `<div class="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50/60">
+               <div class="flex items-center justify-between no-print">
+                 <span class="text-xs font-medium text-slate-600">題目圖形</span>
+                 <button type="button" data-action="delete-image" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100">刪除圖形</button>
+               </div>
+               <img src="${item.imageDataUrl}" alt="題目圖形" class="max-w-full h-auto mx-auto rounded" />
+             </div>`
+          : '';
+
+        const solutionHtml = state.showSolution
+          ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm space-y-1">
+               <div class="font-semibold text-emerald-800">答案：${sanitizeLatexString(item.answer || '')}</div>
+               <div class="text-emerald-900 whitespace-pre-line">${sanitizeLatexString(item.explanation || '')}</div>
+             </div>`
+          : '';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-semibold">第 ${item.number || (idx + 1)} 題</span>
+            <div class="flex items-center gap-2 no-print">
+              <button type="button" data-action="copy-one" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100">複製此題</button>
+              <button type="button" data-action="delete-item" data-idx="${idx}" class="text-xs px-2.5 py-1 rounded bg-rose-600 text-white hover:bg-rose-700">刪除</button>
+            </div>
+          </div>
+          ${originalHtml}
+          <div class="text-base leading-relaxed font-medium">${qBody}</div>
+          ${optionsHtml}
+          ${imageHtml}
+          ${solutionHtml}
+        `;
+        container.appendChild(card);
+      });
+
+      renderMath(container);
+    }
+
+    function buildWordMathHtml(latex, displayMode = false) {
+      const clean = sanitizeLatexString(latex);
+      if (!window.katex) return clean;
+      const temp = document.createElement('div');
+      window.katex.render(clean, temp, { displayMode, throwOnError: false, output: 'mathml' });
+      const mathEl = temp.querySelector('math');
+      return mathEl ? mathEl.outerHTML : clean;
+    }
+
+    function convertTextWithMathToWord(text = '') {
+      const clean = sanitizeLatexString(text);
+      return clean.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (_, blockTex, inlineTex) => {
+        if (blockTex) return buildWordMathHtml(blockTex, true);
+        return buildWordMathHtml(inlineTex, false);
+      });
+    }
+
+    function exportWord() {
+      const bodyHtml = state.items.map((item, idx) => {
+        const qNum = item.number || (idx + 1);
+        const qText = convertTextWithMathToWord(stripLeadingQuestionNumber(item.rewrittenQuestion, qNum));
+        const opts = (item.options || []).map(o => `<p style="margin:2pt 0 2pt 14pt;">${convertTextWithMathToWord(o)}</p>`).join('');
+        const img = item.imageDataUrl
+          ? `<p style="text-align:center;margin:8pt 0;"><img src="${item.imageDataUrl}" width="360" style="width:360pt;max-width:100%;height:auto;" /></p>`
+          : '';
+        const sol = state.showSolution
+          ? `<p style="margin:4pt 0 12pt 0;color:#065f46;"><strong>答案：</strong>${convertTextWithMathToWord(item.answer || '')}<br/>${convertTextWithMathToWord(item.explanation || '')}</p>`
+          : '';
+        return `<div style="margin-bottom:14pt;"><p><strong>${qNum}.</strong> ${qText}</p>${opts}${img}${sol}</div>`;
+      }).join('');
+
+      const docHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <title>${state.sourceName}</title>
+          <style>
+            @page { size: A4; margin: 2cm; }
+            body { font-family: "PMingLiU", "Noto Serif TC", sans-serif; font-size: 12pt; line-height: 1.6; }
+          </style>
+        </head>
+        <body>
+          <h1 style="text-align:center;border-bottom:1.5pt solid #0f172a;padding-bottom:6pt;">數學改題題目卷</h1>
+          ${bodyHtml}
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.sourceName}.doc`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('questionsContainer').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const action = btn.dataset.action;
+
+      if (action === 'delete-item') {
+        state.items.splice(idx, 1);
+        renderQuestions();
+      } else if (action === 'delete-image') {
+        if (state.items[idx]) {
+          state.items[idx].imageDataUrl = '';
+          renderQuestions();
+        }
+      } else if (action === 'copy-one') {
+        const item = state.items[idx];
+        if (!item) return;
+        const text = `${item.number || idx + 1}. ${sanitizeLatexString(item.rewrittenQuestion)}\n${(item.options || []).join('\n')}\n答案：${item.answer || ''}`;
+        copyToClipboard(text);
+      }
+    });
+
+    document.getElementById('toggleHideOriginal').addEventListener('change', (e) => {
+      state.hideOriginal = e.target.checked;
+      renderQuestions();
+    });
+
+    document.getElementById('toggleSolution').addEventListener('change', (e) => {
+      state.showSolution = e.target.checked;
+      renderQuestions();
+    });
+
+    document.getElementById('btnPrint').addEventListener('click', () => window.print());
+    document.getElementById('btnExportWord').addEventListener('click', exportWord);
+
+    document.getElementById('btnCopyAll').addEventListener('click', () => {
+      const allText = state.items.map((item, idx) =>
+        `${item.number || idx + 1}. ${sanitizeLatexString(item.rewrittenQuestion)}\n${(item.options || []).join('\n')}`
+      ).join('\n\n');
+      copyToClipboard(allText);
+    });
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.sourceName = file.name.replace(/\.[^.]+$/, '');
+      if (file.name.toLowerCase().endsWith('.doc')) {
+        const buf = await file.arrayBuffer();
+        const extracted = extractReadableTextFromLegacyDoc(buf);
+        state.items = [{
+          number: 1,
+          originalQuestion: extracted.slice(0, 300),
+          rewrittenQuestion: '已擷取舊版 .doc 文字，請接續呼叫 Gemini API 進行改題。',
+          options: [],
+          answer: '',
+          explanation: extracted ? '已成功從 .doc 擷取純文字片段。' : '未能擷取文字，建議改用多模態解析。'
+        }];
+        renderQuestions();
+      }
+    });
+
+    document.getElementById('btnDemoLoad').addEventListener('click', () => {
+      state.sourceName = '範例試卷';
+      state.items = [
+        {
+          number: 1,
+          originalQuestion: '解方程式 40imesx = 120',
+          rewrittenQuestion: '每張園遊券 40 元，買 $x$ 張共花費 $40 \\times x$ 元，若總金額為 120 元，則 $x$ 為何？',
+          options: ['(A) 2', '(B) 3', '(C) 4', '(D) 5'],
+          answer: '(B)',
+          explanation: '由 $40x = 120$ 可得 $x = 3$。'
+        },
+        {
+          number: 2,
+          originalQuestion: '解 rac{3x-1}{4} = 2',
+          rewrittenQuestion: '已知 $\\frac{3x-1}{4} = 2$，求 $x$ 之值。',
+          options: ['(A) 1', '(B) 2', '(C) 3', '(D) 4'],
+          answer: '(C)',
+          explanation: '兩邊同乘 4 得 $3x - 1 = 8$，$3x = 9$，故 $x = 3$。'
+        }
+      ];
+      renderQuestions();
+    });
+
+    renderQuestions();
+  </script>
+</body>
+</html>
