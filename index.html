@@ -85,16 +85,34 @@
           placeholder="請貼上您的 Gemini API Key"
           class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
-        <div class="pt-1">
-          <label for="modelSelect" class="block text-xs font-medium text-slate-600 mb-1">Gemini 模型</label>
-          <select
-            id="modelSelect"
-            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        <div class="pt-1 space-y-2">
+          <div>
+            <label for="modelSelect" class="block text-xs font-medium text-slate-600 mb-1">Gemini 模型</label>
+            <select
+              id="modelSelect"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite（建議）</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            </select>
+          </div>
+          <div>
+            <label for="apiBaseInput" class="block text-xs font-medium text-slate-600 mb-1">自訂 API Base URL / Proxy（選填）</label>
+            <input
+              id="apiBaseInput"
+              type="url"
+              placeholder="留空預設：https://generativelanguage.googleapis.com"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <button
+            id="btnTestConnection"
+            type="button"
+            class="w-full py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition"
           >
-            <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite（建議）</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-          </select>
+            測試連線（純文字）
+          </button>
         </div>
         <p class="text-[11px] text-slate-400">金鑰僅儲存在您的瀏覽器本端，不會上傳至任何第三方伺服器。</p>
       </section>
@@ -232,6 +250,7 @@
     window.addEventListener('error', (e) => showGlobalError(e.message || '未知錯誤'));
     window.addEventListener('unhandledrejection', (e) => showGlobalError(e.reason?.message || String(e.reason || 'Promise 錯誤')));
 
+    const DEFAULT_API_BASE = 'https://generativelanguage.googleapis.com';
     const state = {
       sourceName: '數學改題試卷',
       filter: 'all',
@@ -241,11 +260,17 @@
       items: []
     };
 
+    function getApiBase() {
+      const raw = (document.getElementById('apiBaseInput')?.value || '').trim();
+      if (!raw) return DEFAULT_API_BASE;
+      return raw.replace(/\/+\$/, '');
+    }
+
     function sanitizeLatexString(str) {
       if (typeof str !== 'string') return '';
       let out = str;
       out = out.replace(/\f(?=rac\{)/g, '\\f');
-      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '$1\\frac{\$2}{\$3}');
+      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '\$1\\frac{\$2}{\$3}');
       out = out.replace(/\t(?=imes)/g, '\\t');
       out = out.replace(/(\d+)\s*imes\s*([a-zA-Z0-9(])/g, '$1 \\times$2');
       out = out.replace(/(^|[^\\a-zA-Z])times(?=\$|[^a-zA-Z])/g, '\$1\\times');
@@ -534,11 +559,9 @@
       return parsed;
     }
 
-    async function callGeminiWithModel(modelName, apiKey, parts) {
-      const endpoint =
-        '[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)' +
-        encodeURIComponent(modelName) +
-        ':generateContent';
+    async function callGeminiWithModel(modelName, apiKey, parts, generationConfig) {
+      const base = getApiBase();
+      const endpoint = base + '/v1beta/models/' + encodeURIComponent(modelName) + ':generateContent';
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -550,7 +573,7 @@
         },
         body: JSON.stringify({
           contents: [{ parts: parts }],
-          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 16384 }
+          generationConfig: generationConfig || { responseMimeType: 'application/json', maxOutputTokens: 16384 }
         })
       });
 
@@ -571,6 +594,36 @@
         throw err;
       }
       return data;
+    }
+
+    async function testConnection() {
+      const apiKey = document.getElementById('apiKeyInput').value.replace(/\s+/g, '');
+      const selectedModel = (document.getElementById('modelSelect').value || 'gemini-3.5-flash-lite').trim();
+      const statusEl = document.getElementById('statusText');
+      const btnTest = document.getElementById('btnTestConnection');
+
+      if (!apiKey) {
+        statusEl.textContent = '請先輸入 Gemini API Key。';
+        return;
+      }
+
+      btnTest.disabled = true;
+      statusEl.textContent = '正在測試連線（' + getApiBase() + ' / ' + selectedModel + '）…';
+
+      try {
+        const data = await callGeminiWithModel(
+          selectedModel,
+          apiKey,
+          [{ text: '請只回覆 OK' }],
+          { maxOutputTokens: 16 }
+        );
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '(無文字)';
+        statusEl.textContent = '連線成功（' + selectedModel + '）：' + reply.trim();
+      } catch (err) {
+        statusEl.textContent = '連線失敗：' + err.message;
+      } finally {
+        btnTest.disabled = false;
+      }
     }
 
     async function processRewrite(opts) {
@@ -778,6 +831,7 @@
       r.addEventListener('change', syncModeCards);
     });
 
+    document.getElementById('btnTestConnection').addEventListener('click', testConnection);
     document.getElementById('btnStartRewrite').addEventListener('click', () => processRewrite({ append: false }));
     document.getElementById('btnContinueRewrite').addEventListener('click', () => processRewrite({ append: true }));
 
