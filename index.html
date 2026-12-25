@@ -6,13 +6,15 @@
   <title>AI 數學智慧改題工具</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
     body { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
     .switch-dot { transition: transform 0.2s ease; }
     input:checked + .switch-track { background-color: #4f46e5; }
     input:checked + .switch-track .switch-dot { transform: translateX(20px); }
+    .mode-card input:checked ~ .mode-content { color: #1e1b4b; }
+    .mode-card:has(input:checked) { border-color: #4f46e5; background-color: rgb(238 242 255 / 0.6); }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; }
@@ -51,7 +53,6 @@
           題目卷＋詳解卷
         </button>
 
-        <!-- 下載選單 -->
         <div class="relative">
           <button id="btnDownloadMenu" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
             下載檔案 ▾
@@ -73,7 +74,6 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 layout-grid grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <!-- 左側設定欄 -->
     <aside class="sidebar-col lg:col-span-4 space-y-5 lg:sticky lg:top-20">
-      <!-- API Key -->
       <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-2.5">
         <div class="flex items-center justify-between">
           <label for="apiKeyInput" class="text-sm font-semibold text-slate-800">🔑 Gemini API Key（選填）</label>
@@ -90,7 +90,6 @@
         <p class="text-[11px] text-slate-400">金鑰僅儲存在您的瀏覽器本端，不會上傳至任何第三方伺服器。</p>
       </section>
 
-      <!-- Step 1: 上傳題目檔案 -->
       <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
         <div class="flex items-center gap-2.5">
           <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">1</span>
@@ -121,7 +120,6 @@
         </button>
       </section>
 
-      <!-- Step 2: 選擇改題方向 -->
       <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
         <div class="flex items-center gap-2.5">
           <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">2</span>
@@ -129,25 +127,32 @@
         </div>
 
         <div class="space-y-2 text-sm" id="modeGroup">
-          <label class="flex items-start gap-3 p-3 rounded-xl border border-indigo-500 bg-indigo-50/50 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-indigo-500 bg-indigo-50/60 cursor-pointer">
             <input type="radio" name="rewriteMode" value="numbers" checked class="mt-1" />
-            <div>
+            <div class="mode-content">
               <div class="font-medium text-slate-900">僅修改數字</div>
               <div class="text-xs text-slate-500">保留原題型與文字架構，替換數值並重算解答。</div>
             </div>
           </label>
-          <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
             <input type="radio" name="rewriteMode" value="context" class="mt-1" />
-            <div>
+            <div class="mode-content">
               <div class="font-medium text-slate-900">生活情境改寫</div>
               <div class="text-xs text-slate-500">轉換為素養導向情境，維持核心數學觀念。</div>
             </div>
           </label>
-          <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
             <input type="radio" name="rewriteMode" value="harder" class="mt-1" />
-            <div>
+            <div class="mode-content">
               <div class="font-medium text-slate-900">提高推理難度</div>
               <div class="text-xs text-slate-500">增加條件轉換或跨步驟推導，適合資優練習。</div>
+            </div>
+          </label>
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="rewriteMode" value="exam" class="mt-1" />
+            <div class="mode-content">
+              <div class="font-medium text-slate-900">會考／段考綜合變題</div>
+              <div class="text-xs text-slate-500">結合圖表判讀與反向推論，貼近大考命題風格。</div>
             </div>
           </label>
         </div>
@@ -180,8 +185,8 @@
           </label>
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input id="toggleSolution" type="checkbox" checked class="sr-only" />
-            <span class="switch-track w-10 h-5 bg-slate-300 rounded-full relative inline-flex items-center p-0.5">
-              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow"></span>
+            <span class="switch-track w-10 h-5 bg-indigo-600 rounded-full relative inline-flex items-center p-0.5">
+              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow" style="transform: translateX(20px);"></span>
             </span>
             <span>顯示解答與解析</span>
           </label>
@@ -199,7 +204,6 @@
       filter: 'all',
       hideOriginal: false,
       showSolution: true,
-      printMode: 'both', // 'questions' | 'solutions' | 'both'
       items: []
     };
 
@@ -264,7 +268,7 @@
     }
 
     function renderMath(el) {
-      if (!window.renderMathInElement) return;
+      if (!el || typeof window.renderMathInElement !== 'function') return;
       window.renderMathInElement(el, {
         delimiters: [
           { left: '$$', right: '$$', display: true },
@@ -272,7 +276,8 @@
           { left: '\\(', right: '\\)', display: false },
           { left: '\\[', right: '\\]', display: true }
         ],
-        throwOnError: false
+        throwOnError: false,
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
       });
     }
 
@@ -295,7 +300,7 @@
       if (!filtered.length) {
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-slate-500">
-            目前沒有符合條件的題目，請上傳檔案或點擊左側「載入範例題目」。
+            目前沒有題目，請上傳檔案或點擊左側「載入範例題目」。
           </div>`;
         solSection.classList.add('hidden');
         return;
@@ -367,7 +372,6 @@
         container.appendChild(card);
       });
 
-      // 詳解卷區塊（供列印詳解卷使用）
       solSection.innerHTML = `
         <h3 class="text-lg font-bold text-slate-900 border-b pb-2">${state.sourceName} — 詳解卷</h3>
         ${state.items.map((item, idx) => `
@@ -446,7 +450,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // 事件綁定
     document.getElementById('btnDownloadMenu').addEventListener('click', (e) => {
       e.stopPropagation();
       document.getElementById('downloadMenu').classList.toggle('hidden');
@@ -618,8 +621,9 @@
       renderQuestions();
     });
 
-    // 預設載入一組範例方便檢查版面；若要空白可註解掉下一行
-    document.getElementById('btnDemoLoad').click();
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuestions();
+    });
   </script>
 </body>
 </html>
