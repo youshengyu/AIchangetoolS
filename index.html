@@ -13,8 +13,6 @@
     .switch-dot { transition: transform 0.2s ease; }
     input:checked + .switch-track { background-color: #4f46e5; }
     input:checked + .switch-track .switch-dot { transform: translateX(20px); }
-    .mode-card input:checked ~ .mode-content { color: #1e1b4b; }
-    .mode-card:has(input:checked) { border-color: #4f46e5; background-color: rgb(238 242 255 / 0.6); }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; }
@@ -76,7 +74,7 @@
     <aside class="sidebar-col lg:col-span-4 space-y-5 lg:sticky lg:top-20">
       <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-2.5">
         <div class="flex items-center justify-between">
-          <label for="apiKeyInput" class="text-sm font-semibold text-slate-800">🔑 Gemini API Key（選填）</label>
+          <label for="apiKeyInput" class="text-sm font-semibold text-slate-800">🔑 Gemini API Key</label>
           <a href="https://aistudio.google.com/" target="_blank" rel="noreferrer" class="text-xs text-indigo-600 hover:underline">
             免費取得金鑰 ↗
           </a>
@@ -84,7 +82,7 @@
         <input
           id="apiKeyInput"
           type="password"
-          placeholder="若遇到 Permission denied，請貼上您的 API Key"
+          placeholder="請貼上您的 Gemini API Key"
           class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
         <p class="text-[11px] text-slate-400">金鑰僅儲存在您的瀏覽器本端，不會上傳至任何第三方伺服器。</p>
@@ -103,8 +101,8 @@
         >
           <div class="text-2xl mb-1">📄</div>
           <div class="text-sm font-medium text-slate-700">點擊或拖曳檔案至此</div>
-          <div class="text-xs text-slate-400 mt-1">支援 PDF、Word（.docx / .doc）、圖片（JPG/PNG）</div>
-          <input id="fileInput" type="file" accept=".pdf,.doc,.docx,image/*" class="hidden" />
+          <div class="text-xs text-slate-400 mt-1">支援 PDF、Word（.doc）、圖片（JPG/PNG）</div>
+          <input id="fileInput" type="file" accept=".pdf,.doc,image/*" class="hidden" />
         </label>
 
         <div id="fileChip" class="hidden items-center justify-between bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm">
@@ -114,10 +112,6 @@
           </div>
           <button id="btnClearFile" type="button" class="text-slate-400 hover:text-rose-600 font-bold px-1">✕</button>
         </div>
-
-        <button id="btnDemoLoad" type="button" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">
-          載入範例題目（測試版面與匯出）
-        </button>
       </section>
 
       <section class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
@@ -127,35 +121,44 @@
         </div>
 
         <div class="space-y-2 text-sm" id="modeGroup">
-          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-indigo-500 bg-indigo-50/60 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition">
             <input type="radio" name="rewriteMode" value="numbers" checked class="mt-1" />
-            <div class="mode-content">
+            <div>
               <div class="font-medium text-slate-900">僅修改數字</div>
               <div class="text-xs text-slate-500">保留原題型與文字架構，替換數值並重算解答。</div>
             </div>
           </label>
-          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition">
             <input type="radio" name="rewriteMode" value="context" class="mt-1" />
-            <div class="mode-content">
+            <div>
               <div class="font-medium text-slate-900">生活情境改寫</div>
               <div class="text-xs text-slate-500">轉換為素養導向情境，維持核心數學觀念。</div>
             </div>
           </label>
-          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition">
             <input type="radio" name="rewriteMode" value="harder" class="mt-1" />
-            <div class="mode-content">
+            <div>
               <div class="font-medium text-slate-900">提高推理難度</div>
               <div class="text-xs text-slate-500">增加條件轉換或跨步驟推導，適合資優練習。</div>
             </div>
           </label>
-          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+          <label class="mode-card flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition">
             <input type="radio" name="rewriteMode" value="exam" class="mt-1" />
-            <div class="mode-content">
+            <div>
               <div class="font-medium text-slate-900">會考／段考綜合變題</div>
               <div class="text-xs text-slate-500">結合圖表判讀與反向推論，貼近大考命題風格。</div>
             </div>
           </label>
         </div>
+
+        <button
+          id="btnStartRewrite"
+          type="button"
+          class="w-full mt-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white text-sm font-semibold shadow-sm transition"
+        >
+          開始改題
+        </button>
+        <div id="statusText" class="text-xs text-slate-500 min-h-[1.25rem]"></div>
       </section>
     </aside>
 
@@ -185,8 +188,8 @@
           </label>
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input id="toggleSolution" type="checkbox" checked class="sr-only" />
-            <span class="switch-track w-10 h-5 bg-indigo-600 rounded-full relative inline-flex items-center p-0.5">
-              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow" style="transform: translateX(20px);"></span>
+            <span class="switch-track w-10 h-5 bg-slate-300 rounded-full relative inline-flex items-center p-0.5">
+              <span class="switch-dot w-4 h-4 bg-white rounded-full shadow"></span>
             </span>
             <span>顯示解答與解析</span>
           </label>
@@ -204,6 +207,7 @@
       filter: 'all',
       hideOriginal: false,
       showSolution: true,
+      selectedFile: null,
       items: []
     };
 
@@ -281,6 +285,19 @@
       });
     }
 
+    function syncModeCards() {
+      document.querySelectorAll('#modeGroup .mode-card').forEach((card) => {
+        const radio = card.querySelector('input[type="radio"]');
+        const active = Boolean(radio && radio.checked);
+        card.classList.toggle('border-indigo-500', active);
+        card.classList.toggle('bg-indigo-50/70', active);
+        card.classList.toggle('ring-1', active);
+        card.classList.toggle('ring-indigo-500', active);
+        card.classList.toggle('border-slate-200', !active);
+        card.classList.toggle('bg-white', !active);
+      });
+    }
+
     function updateBadges() {
       const imgCount = state.items.filter(it => Boolean(it.imageDataUrl)).length;
       document.getElementById('countBadge').textContent = `${state.items.length} 題`;
@@ -300,7 +317,7 @@
       if (!filtered.length) {
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-slate-500">
-            目前沒有題目，請上傳檔案或點擊左側「載入範例題目」。
+            目前沒有題目，請在左側上傳題目檔案並點擊「開始改題」。
           </div>`;
         solSection.classList.add('hidden');
         return;
@@ -450,6 +467,132 @@
       URL.revokeObjectURL(url);
     }
 
+    async function fileToBase64(file) {
+      const buf = await file.arrayBuffer();
+      let binary = '';
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    async function processRewrite() {
+      const apiKey = document.getElementById('apiKeyInput').value.trim();
+      const statusEl = document.getElementById('statusText');
+      const btn = document.getElementById('btnStartRewrite');
+
+      if (!state.selectedFile) {
+        statusEl.textContent = '請先上傳題目檔案。';
+        return;
+      }
+      if (!apiKey) {
+        statusEl.textContent = '請先輸入 Gemini API Key。';
+        return;
+      }
+
+      const mode = document.querySelector('input[name="rewriteMode"]:checked')?.value || 'numbers';
+      const modeMap = {
+        numbers: '僅修改數字，保留題型與結構',
+        context: '改寫為生活情境素養題',
+        harder: '提高推理難度與跨步驟條件',
+        exam: '會考／段考綜合變題，強化圖表與反推'
+      };
+
+      btn.disabled = true;
+      statusEl.textContent = '正在分析檔案並呼叫 Gemini 改題中…';
+
+      try {
+        const parts = [{
+          text: `你是台灣國高中數學教師。請解析附件試卷並依「${modeMap[mode]}」改寫題目。
+請回傳純 JSON 陣列，每題格式：
+{"number":1,"strategyNote":"...","originalQuestion":"...","rewrittenQuestion":"...","options":["(A) ..."],"answer":"(A)","explanation":"..."}
+數學式請用 $...$ 包覆，避免未跳脫的控制字元。`
+        }];
+
+        const lower = state.selectedFile.name.toLowerCase();
+        if (lower.endsWith('.doc')) {
+          const extracted = extractReadableTextFromLegacyDoc(await state.selectedFile.arrayBuffer());
+          if (!extracted) throw new Error('無法從舊版 .doc 擷取文字，建議改用 PDF 或截圖。');
+          parts.push({ text: `舊版 .doc 擷取內容：\n${extracted.slice(0, 14000)}` });
+        } else {
+          const base64 = await fileToBase64(state.selectedFile);
+          const mimeType = state.selectedFile.type || (lower.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          parts.push({ inlineData: { mimeType, data: base64 } });
+        }
+
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        const parsed = JSON.parse(sanitizeLatexString(rawText));
+        if (!Array.isArray(parsed)) throw new Error('回傳格式不是題目陣列');
+
+        state.items = parsed;
+        renderQuestions();
+        statusEl.textContent = `改題完成，共 ${parsed.length} 題。`;
+      } catch (err) {
+        statusEl.textContent = `改題失敗：${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function handleFileSelected(file) {
+      if (!file) return;
+      state.selectedFile = file;
+      state.sourceName = file.name.replace(/\.[^.]+$/, '');
+      document.getElementById('fileChip').classList.remove('hidden');
+      document.getElementById('fileChip').classList.add('flex');
+      document.getElementById('fileNameText').textContent = file.name;
+      document.getElementById('fileSizeText').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+      document.getElementById('statusText').textContent = '檔案已就緒，請按「開始改題」。';
+    }
+
+    // 事件綁定
+    document.querySelectorAll('#modeGroup input[type="radio"]').forEach((r) => {
+      r.addEventListener('change', syncModeCards);
+    });
+
+    document.getElementById('btnStartRewrite').addEventListener('click', processRewrite);
+
+    const dropZone = document.getElementById('dropZone');
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-indigo-500', 'bg-indigo-50/60');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+      });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFileSelected(file);
+    });
+
+    document.getElementById('fileInput').addEventListener('change', (e) => handleFileSelected(e.target.files?.[0]));
+    document.getElementById('btnClearFile').addEventListener('click', () => {
+      state.selectedFile = null;
+      document.getElementById('fileInput').value = '';
+      document.getElementById('fileChip').classList.add('hidden');
+      document.getElementById('fileChip').classList.remove('flex');
+      document.getElementById('statusText').textContent = '';
+    });
+
     document.getElementById('btnDownloadMenu').addEventListener('click', (e) => {
       e.stopPropagation();
       document.getElementById('downloadMenu').classList.toggle('hidden');
@@ -551,6 +694,7 @@
       state.hideOriginal = e.target.checked;
       renderQuestions();
     });
+
     document.getElementById('toggleSolution').addEventListener('change', (e) => {
       state.showSolution = e.target.checked;
       renderQuestions();
@@ -563,65 +707,8 @@
       copyToClipboard(allText);
     });
 
-    function handleFileSelected(file) {
-      if (!file) return;
-      state.sourceName = file.name.replace(/\.[^.]+$/, '');
-      document.getElementById('fileChip').classList.remove('hidden');
-      document.getElementById('fileChip').classList.add('flex');
-      document.getElementById('fileNameText').textContent = file.name;
-      document.getElementById('fileSizeText').textContent = `${(file.size / 1024).toFixed(1)} KB`;
-
-      if (file.name.toLowerCase().endsWith('.doc')) {
-        file.arrayBuffer().then(buf => {
-          const extracted = extractReadableTextFromLegacyDoc(buf);
-          state.items = [{
-            number: 1,
-            strategyNote: '舊版 .doc 純文字擷取備援',
-            originalQuestion: extracted.slice(0, 260),
-            rewrittenQuestion: '已讀取舊版 .doc 內容，可接續呼叫 Gemini API 進行改題。',
-            options: [],
-            answer: '',
-            explanation: extracted ? '已擷取部分可讀文字。' : '未能擷取文字，建議改用截圖或 PDF。'
-          }];
-          renderQuestions();
-        });
-      }
-    }
-
-    document.getElementById('fileInput').addEventListener('change', (e) => handleFileSelected(e.target.files?.[0]));
-    document.getElementById('btnClearFile').addEventListener('click', () => {
-      document.getElementById('fileInput').value = '';
-      document.getElementById('fileChip').classList.add('hidden');
-      document.getElementById('fileChip').classList.remove('flex');
-    });
-
-    document.getElementById('btnDemoLoad').addEventListener('click', () => {
-      state.sourceName = '國中數學翰林版第1冊_3-2';
-      state.items = [
-        {
-          number: 1,
-          strategyNote: '將純計算題改寫為氣溫變化的生活情境，並調整數值與選項。',
-          originalQuestion: '解方程式 40imesx = 120',
-          rewrittenQuestion: '氣象局觀測到某地氣溫連續下降，若以 $x$ 代表氣溫變化的數值，已知目前變化量 $x = -2$。請問 $x = -2$ 是下列哪一個氣溫預測方程式的解？',
-          options: ['(A) $x + 2 = 0$', '(B) $2x - 4 = 0$', '(C) $3x + 2 = 4$', '(D) $x - 2 = 0$'],
-          answer: '(A)',
-          explanation: '將 $x = -2$ 代入 (A)：$-2 + 2 = 0$，等式成立。'
-        },
-        {
-          number: 2,
-          strategyNote: '修正分數與乘法符號，測試 Word 匯出與刪圖功能。',
-          originalQuestion: '解 rac{3x-1}{4} = 2',
-          rewrittenQuestion: '每張園遊券 40 元，買 $x$ 張共花費 $40 \\times x$ 元；若 $\\frac{3x - 1}{4} = 2$，則 $x$ 為何？',
-          options: ['(A) 1', '(B) 2', '(C) 3', '(D) 4'],
-          answer: '(C)',
-          explanation: '兩邊同乘 4 得 $3x - 1 = 8$，$3x = 9$，故 $x = 3$。',
-          imageDataUrl: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140"><rect width="520" height="140" rx="12" fill="#f8fafc" stroke="#cbd5e1"/><line x1="50" y1="75" x2="470" y2="75" stroke="#0f172a" stroke-width="2.5"/><polygon points="470,75 458,69 458,81" fill="#0f172a"/><text x="260" y="36" text-anchor="middle" font-size="18" fill="#0f172a">數線示意圖（範例）</text><circle cx="200" cy="75" r="5" fill="#e11d48"/><text x="200" y="105" text-anchor="middle" font-size="14" fill="#e11d48">-2</text></svg>')
-        }
-      ];
-      renderQuestions();
-    });
-
     window.addEventListener('DOMContentLoaded', () => {
+      syncModeCards();
       renderQuestions();
     });
   </script>
