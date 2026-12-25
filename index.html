@@ -25,6 +25,8 @@
   </style>
 </head>
 <body class="bg-[#f5f7fb] text-slate-800 min-h-screen">
+  <div id="globalErrorBar" class="hidden no-print bg-rose-600 text-white text-xs px-4 py-2 text-center"></div>
+
   <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -92,16 +94,17 @@
           <h2 class="font-semibold text-slate-900">上傳題目檔案</h2>
         </div>
 
-        <label
+        <div
           id="dropZone"
-          for="fileInput"
-          class="block border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 rounded-2xl p-6 text-center cursor-pointer transition"
+          role="button"
+          tabindex="0"
+          class="block border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 rounded-2xl p-6 text-center cursor-pointer transition select-none"
         >
           <div class="text-2xl mb-1">📄</div>
           <div class="text-sm font-medium text-slate-700">點擊或拖曳檔案至此</div>
           <div class="text-xs text-slate-400 mt-1">支援 PDF、Word（.docx / .doc）、圖片（JPG/PNG）</div>
-          <input id="fileInput" type="file" accept=".pdf,.doc,.docx,image/*" class="hidden" />
-        </label>
+        </div>
+        <input id="fileInput" type="file" accept=".pdf,.doc,.docx,image/*" class="hidden" />
 
         <div id="fileChip" class="hidden items-center justify-between bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm">
           <div class="truncate pr-2">
@@ -208,6 +211,15 @@
   </div>
 
   <script>
+    function showGlobalError(msg) {
+      const bar = document.getElementById('globalErrorBar');
+      if (!bar) return;
+      bar.textContent = '頁面腳本錯誤：' + msg;
+      bar.classList.remove('hidden');
+    }
+    window.addEventListener('error', (e) => showGlobalError(e.message || '未知錯誤'));
+    window.addEventListener('unhandledrejection', (e) => showGlobalError(e.reason?.message || String(e.reason || 'Promise 錯誤')));
+
     const MODEL_NAME = 'gemini-3.5-flash-lite';
     const state = {
       sourceName: '數學改題試卷',
@@ -667,18 +679,14 @@
       const dropZone = document.getElementById('dropZone');
       const btnClear = document.getElementById('btnClearFile');
 
-      if (fileInput) {
-        fileInput.addEventListener('change', (e) => {
-          const files = e.target && e.target.files;
-          const file = files && files.length ? files[0] : null;
-          handleFileSelected(file);
-          setTimeout(() => {
-            try { fileInput.value = ''; } catch (_) {}
-          }, 0);
+      if (dropZone && fileInput) {
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInput.click();
+          }
         });
-      }
-
-      if (dropZone) {
         ['dragenter', 'dragover'].forEach((evt) => {
           dropZone.addEventListener(evt, (e) => {
             e.preventDefault();
@@ -698,6 +706,15 @@
           e.stopPropagation();
           const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
           handleFileSelected(file);
+        });
+      }
+
+      if (fileInput) {
+        fileInput.addEventListener('change', (e) => {
+          const files = e.target && e.target.files;
+          const file = files && files.length ? files[0] : null;
+          handleFileSelected(file);
+          fileInput.value = '';
         });
       }
 
