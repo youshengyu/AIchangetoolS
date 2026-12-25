@@ -263,24 +263,83 @@
     function getApiBase() {
       const raw = (document.getElementById('apiBaseInput')?.value || '').trim();
       if (!raw) return DEFAULT_API_BASE;
-      return raw.replace(/\/+\$/, '');
+      return raw.replace(/\/+$/, '');
     }
 
     function sanitizeLatexString(str) {
       if (typeof str !== 'string') return '';
-      let out = str;
-      out = out.replace(/\f(?=rac\{)/g, '\\f');
-      out = out.replace(/(^|[^\\a-zA-Z])rac\{([^{}]+)\}\{([^{}]+)\}/g, '\$1\\frac{\$2}{\$3}');
-      out = out.replace(/\t(?=imes)/g, '\\t');
-      out = out.replace(/(\d+)\s*imes\s*([a-zA-Z0-9(])/g, '$1 \\times$2');
-      out = out.replace(/(^|[^\\a-zA-Z])times(?=\$|[^a-zA-Z])/g, '\$1\\times');
-      out = out.replace(/\b(?=eta\b)/g, '\\b');
-      out = out.replace(/\r(?=ight\b)/g, '\\r');
+      return str.replace(/\r\n/g, '\n');
+    }
+
+    function repairInvalidJsonEscapes(jsonStr) {
+      let out = '';
+      let inString = false;
+      let i = 0;
+
+      while (i < jsonStr.length) {
+        const ch = jsonStr[i];
+
+        if (!inString) {
+          if (ch === '"') inString = true;
+          out += ch;
+          i++;
+          continue;
+        }
+
+        if (ch === '"') {
+          inString = false;
+          out += ch;
+          i++;
+          continue;
+        }
+
+        if (ch === '\\') {
+          const next = jsonStr[i + 1];
+          if (next === undefined) {
+            out += '\\\\';
+            i++;
+            continue;
+          }
+          if (next === 'u' && /^[0-9a-fA-F]{4}/.test(jsonStr.slice(i + 2, i + 6))) {
+            out += jsonStr.slice(i, i + 6);
+            i += 6;
+            continue;
+          }
+          if (next === '"' || next === '\\' || next === '/' || next === 'b' || next === 'f' || next === 'n' || next === 'r' || next === 't') {
+            out += ch + next;
+            i += 2;
+            continue;
+          }
+          // 非法 JSON 逸出字元（常見於 LaTeX 指令如 \triangle, \angle, \left, \overline）
+          out += '\\\\' + next;
+          i += 2;
+          continue;
+        }
+
+        if (ch === '\n') {
+          out += '\\n';
+          i++;
+          continue;
+        }
+        if (ch === '\r') {
+          i++;
+          continue;
+        }
+        if (ch === '\t') {
+          out += '\\t';
+          i++;
+          continue;
+        }
+
+        out += ch;
+        i++;
+      }
+
       return out;
     }
 
     function escapeRegex(str) {
-      return String(str).replace(/[.*+?^\${}()|[\]\\]/g, '\\\$&');
+      return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
 
     function stripLeadingQuestionNumber(text, qNum) {
@@ -495,7 +554,7 @@
 
     function convertTextWithMathToWord(text) {
       const clean = sanitizeLatexString(text || '');
-      return clean.replace(/\$\$([\s\S]+?)\$\$|\$([^\$\n]+?)\$/g, (_, blockTex, inlineTex) => {
+      return clean.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (_, blockTex, inlineTex) => {
         if (blockTex) return buildWordMathHtml(blockTex, true);
         return buildWordMathHtml(inlineTex, false);
       });
@@ -549,12 +608,25 @@
     }
 
     function parseJsonArraySafe(rawText) {
-      const cleaned = sanitizeLatexString(rawText || '')
+      const stripped = String(rawText || '')
         .replace(/^```json\s*/i, '')
         .replace(/^```\s*/i, '')
         .replace(/```$/i, '')
         .trim();
-      const parsed = JSON.parse(cleaned);
+
+      const start = stripped.indexOf('[');
+      const end = stripped.lastIndexOf(']');
+      const slice = (start !== -1 && end !== -1 && end > start)
+        ? stripped.slice(start, end + 1)
+        : stripped;
+
+      let parsed;
+      try {
+        parsed = JSON.parse(slice);
+      } catch (_) {
+        const repaired = repairInvalidJsonEscapes(slice);
+        parsed = JSON.parse(repaired);
+      }
       if (!Array.isArray(parsed)) throw new Error('回傳格式不是題目陣列');
       return parsed;
     }
